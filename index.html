@@ -1,0 +1,697 @@
+<!doctype html>
+<!-- MIT License
+Copyright (c) 2025-2026 Valentyn Kolesnikov <0009-0003-9608-3364@orcid.org>
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>HexDesk — Binary & Text Workbench</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%23101827'/%3E%3Cpath d='M9 10h5v8h12v-8h5v20h-5v-8H14v8H9z' fill='%235de4cc'/%3E%3C/svg%3E">
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#0b101b;--panel:#101827;--raised:#182337;--code:#0c1423;
+  --line:#29374d;--text:#e1ebfa;--muted:#99aac1;--accent:#5de4cc;
+  --addr:#f4c582;--bytes:#87ceff;--op:#afe99c;--sel:#20364a;
+  --mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;
+  font:14px/1.4 system-ui,sans-serif
+}
+body.classic{
+  --bg:#050540;--panel:#101060;--raised:#202079;--code:#000073;
+  --line:#464693;--text:#f1f1ff;--muted:#b5b5e4;--accent:#00fff0;
+  --addr:#ffff75;--bytes:#6beaff;--op:#79ff79;--sel:#282895
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text)}
+button,input,select{font:inherit;color:inherit}
+button,select,input[type=text]{
+  background:var(--raised);border:1px solid var(--line);border-radius:6px;padding:6px 10px
+}
+button,select{cursor:pointer}
+button:hover:not(:disabled),select:hover:not(:disabled){border-color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+:disabled{opacity:.45;cursor:default}
+button.primary{background:var(--accent);color:#092520;border-color:transparent;font-weight:750}
+.app{height:100vh;height:100dvh;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto}
+header,.tabs,.tools,.actions,.nav,.status{display:flex;align-items:center;gap:8px}
+header,.tools,.nav,.status{background:var(--panel)}
+header{padding:12px 18px;border-bottom:1px solid var(--line)}
+.logo{display:grid;place-items:center;width:35px;height:35px;background:var(--accent);
+  color:#09231e;border-radius:8px;font:800 21px var(--mono)}
+h1{margin:0;font-size:18px}.sub,.muted{color:var(--muted)}
+.sub{font:11px var(--mono);letter-spacing:.07em}.spacer{flex:1}
+.tabs{padding:6px 14px 0;min-height:40px;overflow:auto;border-bottom:1px solid var(--line)}
+.tab{display:flex;flex:none;background:var(--panel);border:1px solid var(--line);
+  border-bottom:2px solid transparent;border-radius:6px 6px 0 0}
+.tab.active{background:var(--raised);border-bottom-color:var(--accent)}
+.tab button{border:0;background:none;white-space:nowrap;padding:5px 9px}
+.tab .name{max-width:235px;text-overflow:ellipsis;overflow:hidden}
+.workspace{min-height:0;display:grid;grid-template-columns:clamp(195px,19vw,285px) minmax(0,1fr)}
+aside{min-height:0;overflow:auto;background:var(--panel);border-right:1px solid var(--line);padding:15px}
+h2{font:700 11px var(--mono);letter-spacing:.12em;color:var(--accent);text-transform:uppercase;margin:6px 0 12px}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 10px;font-size:12px;margin:0 0 24px}
+dt{color:var(--muted)}dd{margin:0;font-family:var(--mono);overflow-wrap:anywhere}
+.reg{width:100%;text-align:left;background:transparent;margin:3px 0}
+.reg.selected{background:var(--sel);border-left:3px solid var(--accent)}
+.reg small{display:block;color:var(--muted);font:11px var(--mono);margin-top:4px}
+article{min-width:0;min-height:0;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto}
+.tools,.nav,.status{padding:8px 12px;flex-wrap:wrap}
+.tools{border-bottom:1px solid var(--line)}.actions{margin:0}
+#offset{width:13ch;font-family:var(--mono)}
+#path{padding:7px 12px;font:12px var(--mono);color:var(--muted);overflow-wrap:anywhere}
+#screen{min-height:0;overflow:auto;background:var(--code);
+  font:var(--fs,14px)/1.58 var(--mono);scrollbar-color:var(--line) var(--code)}
+table{border-collapse:separate;border-spacing:0;width:100%;white-space:nowrap}
+th,td{text-align:left;padding:1px 10px}
+th{position:sticky;top:0;background:var(--raised);color:var(--muted);
+  font:600 11px var(--mono);letter-spacing:.07em;padding-block:8px;z-index:1}
+td.off{color:var(--muted)}td.addr{color:var(--addr)}td.raw{color:var(--bytes)}
+td.raw,td.code{white-space:pre}td.code{width:100%;unicode-bidi:isolate}
+tbody tr:hover{background:var(--sel)}.mn{color:var(--op);font-weight:bold}
+.jump{border:0;padding:0;background:none;text-decoration:underline;color:var(--addr);font:inherit}
+.textpage{margin:0;padding:14px 18px;white-space:pre;font:inherit;tab-size:4;unicode-bidi:plaintext}
+.textpage.wrap{white-space:pre-wrap;overflow-wrap:anywhere}
+.empty{height:100%;display:grid;place-content:center;text-align:center;padding:20px;color:var(--muted)}
+.empty strong{font:600 20px var(--mono);color:var(--text);margin-bottom:8px}
+.nav,.status{border-top:1px solid var(--line)}
+.status{font:12px var(--mono);color:var(--muted);min-height:32px}
+#hint{color:var(--addr);flex:1}.dot{color:var(--accent)}
+dialog{width:min(440px,92vw);background:var(--panel);color:var(--text);
+  border:1px solid var(--line);border-radius:12px;padding:22px;box-shadow:0 15px 70px #0009}
+dialog::backdrop{background:#03060bc4}dialog h3{margin:0 0 10px}
+dialog p{white-space:pre-line;color:var(--muted);overflow-wrap:anywhere}
+dialog label{display:flex;justify-content:space-between;align-items:center;margin:12px 0}
+dialog .actions{justify-content:flex-end;margin-top:18px}
+#toast{position:fixed;right:14px;bottom:45px;max-width:min(420px,90vw);
+  background:var(--raised);border:1px solid var(--accent);padding:10px 14px;border-radius:7px;z-index:5}
+.drag #screen{outline:3px dashed var(--accent);outline-offset:-5px}
+.mobile,[hidden]{display:none!important}
+@media(max-width:760px){
+  .workspace{grid-template-columns:minmax(0,1fr)}aside,.sub,.shortcut{display:none}
+  .mobile{display:inline-block!important}header,.tools,.nav,.status{padding:7px 9px}
+  td,th{padding-inline:6px}.tabs{padding-left:7px}
+}
+</style>
+</head>
+<body>
+<main id="app" class="app">
+  <header>
+    <span class="logo" aria-hidden="true">H</span>
+    <div><h1>HexDesk</h1><div class="sub">BINARY &amp; TEXT WORKBENCH</div></div>
+    <span class="spacer"></span>
+    <button id="settings">Settings</button>
+    <button id="open" class="primary">＋ Open files</button>
+    <input id="files" type="file" multiple hidden>
+  </header>
+  <nav id="tabs" class="tabs" aria-label="Open files"></nav>
+  <div class="workspace">
+    <aside>
+      <h2>File inspector</h2><dl id="facts"></dl>
+      <h2>Region map</h2><div id="regions"></div>
+    </aside>
+    <article>
+      <div class="tools">
+        <select id="view" aria-label="View">
+          <option value="asm">Disassembly</option>
+          <option value="hex">Hex dump</option>
+          <option value="text">Text</option>
+        </select>
+        <select id="bits" aria-label="Instruction mode for this tab" title="Instruction mode for this tab">
+          <option value="16">16-bit</option><option value="32">32-bit</option><option value="64">64-bit</option>
+        </select>
+        <select id="encoding" aria-label="Hex preview encoding for this tab" title="Hex preview encoding for this tab" hidden>
+          <option value="utf8">UTF-8 preview</option><option value="ascii">ASCII preview</option>
+        </select>
+        <button id="wrap" aria-pressed="true" title="Text wrapping for this tab" hidden>Wrap: on</button>
+        <button id="entry">Entry point</button>
+        <select id="regionSelect" class="mobile" aria-label="Jump to region"></select>
+        <span class="spacer"></span>
+        <form id="goForm" class="actions">
+          <input id="offset" type="text" placeholder="Hex offset" aria-label="Hexadecimal file offset"
+                 spellcheck="false" autocomplete="off">
+          <button id="go">Go</button>
+        </form>
+      </div>
+      <div id="path">Workspace</div>
+      <div id="screen" tabindex="0" aria-label="File contents"></div>
+      <div class="nav">
+        <button id="back">← Back</button><button id="previous">‹ Previous page</button>
+        <button id="next">Next page ›</button><span class="spacer"></span>
+        <small class="muted shortcut">G · offset　 V · cycle view　 Alt+← · back</small>
+      </div>
+    </article>
+  </div>
+  <footer class="status">
+    <span class="dot">●</span><span>Read only</span><span>│</span>
+    <span id="hint" role="status"></span><span id="storage">Local workspace</span>
+  </footer>
+</main>
+<dialog id="popup" aria-labelledby="popTitle">
+  <h3 id="popTitle"></h3><p id="popText"></p>
+  <div id="prefFields" hidden>
+    <label>Palette <select id="theme">
+      <option value="night">Workbench</option><option value="classic">DOS blue</option>
+    </select></label>
+    <label>Listing font size <select id="size">
+      <option>12</option><option>13</option><option>14</option><option>16</option><option>18</option>
+    </select></label>
+  </div>
+  <form method="dialog" class="actions">
+    <button id="cancel" value="cancel">Cancel</button><button id="ok" class="primary" value="ok">OK</button>
+  </form>
+</dialog>
+<div id="toast" role="status" hidden></div>
+
+<script>
+"use strict";
+
+const $=id=>document.getElementById(id);
+const el=(tag,text="")=>{const n=document.createElement(tag);n.textContent=text;return n};
+const H=(n,p=0)=>n.toString(16).toUpperCase().padStart(p,"0");
+const hx=n=>n<0?"-0x"+H(-n):"0x"+H(n);
+const SESSION="hexdesk.workbench.v2", ROWS=96, TEXT_BYTES=8192;
+const decoder=new TextDecoder("utf-8",{ignoreBOM:true});
+const validEncoding=v=>v==="ascii"||v==="utf8";
+const prefs={theme:"night",size:"14"};
+let tabs=[],active="",db=null,nextOffset=null,busy=false,saveTimer,toastTimer;
+const current=()=>tabs.find(t=>t.id===active);
+
+function toast(s){
+  clearTimeout(toastTimer);$("toast").textContent=s;$("toast").hidden=false;
+  toastTimer=setTimeout(()=>$("toast").hidden=true,4800)
+}
+function popup(title,text,{ok="OK",cancel=false,settings=false}={}){
+  const d=$("popup");if(d.open)return Promise.resolve(false);
+  $("popTitle").textContent=title;$("popText").textContent=text;
+  $("prefFields").hidden=!settings;$("cancel").hidden=!cancel;$("ok").textContent=ok;
+  d.returnValue="";d.showModal();(cancel?$("cancel"):$("ok")).focus();
+  return new Promise(resolve=>d.addEventListener("close",()=>resolve(d.returnValue==="ok"),{once:true}))
+}
+function applyAppearance(){
+  document.body.classList.toggle("classic",prefs.theme==="classic");
+  document.documentElement.style.setProperty("--fs",prefs.size+"px");
+  $("theme").value=prefs.theme;$("size").value=prefs.size
+}
+function save(){
+  clearTimeout(saveTimer);
+  try{
+    localStorage.setItem(SESSION,JSON.stringify({active,prefs,tabs:tabs.map(t=>({
+      id:t.id,name:t.name,pos:t.pos,view:t.view,bits:t.bits,encoding:t.encoding,wrap:t.wrap,
+      x:t.x,y:t.y,history:t.history.slice(-64),pages:t.pages.slice(-64)
+    }))}))
+  }catch{$("storage").textContent="Session settings unavailable"}
+}
+function connect(){
+  return new Promise((resolve,reject)=>{
+    const req=indexedDB.open("hexdesk.workbench.files",1);
+    req.onupgradeneeded=()=>req.result.createObjectStore("blobs");
+    req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+    req.onblocked=()=>reject(Error("Database blocked"))
+  })
+}
+function store(action,id,value){
+  return new Promise((resolve,reject)=>{
+    if(!db)return reject(Error("Storage unavailable"));
+    const tx=db.transaction("blobs",action==="get"?"readonly":"readwrite");
+    const s=tx.objectStore("blobs"),req=action==="put"?s.put(value,id):s[action](id);
+    tx.oncomplete=()=>resolve(req.result);tx.onabort=tx.onerror=()=>reject(tx.error)
+  })
+}
+
+// Number of bytes in a valid UTF-8 scalar starting at i, or zero.
+function utfSize(b,i){
+  if(i<0||i>=b.length)return 0;
+  const a=b[i];if(a<128)return 1;
+  const n=a>=194&&a<=223?2:a>=224&&a<=239?3:a>=240&&a<=244?4:0;
+  if(!n||i+n>b.length)return 0;
+  for(let j=1;j<n;j++)if((b[i+j]&192)!==128)return 0;
+  const s=b[i+1];
+  if((a===224&&s<160)||(a===237&&s>=160)||(a===240&&s<144)||(a===244&&s>=144))return 0;
+  return n
+}
+function scalarStart(b,i){
+  if(i>=b.length||(b[i]&192)!==128)return i;
+  for(let j=Math.max(0,i-3);j<i;j++)if(j+utfSize(b,j)>i)return j;
+  return i
+}
+function preview(b,start,end,encoding){
+  let s="";
+  for(let i=start;i<end;i++){
+    if(encoding==="ascii"){s+=b[i]>=32&&b[i]<127?String.fromCharCode(b[i]):"·";continue}
+    if(scalarStart(b,i)!==i){s+="·";continue}
+    const n=utfSize(b,i);
+    if(!n){s+="�";continue}
+    let cp=n===1?b[i]:b[i]&[0,0,31,15,7][n];
+    for(let k=1;k<n;k++)cp=(cp<<6)|(b[i+k]&63);
+    s+=cp<32||(cp>=127&&cp<=159)||cp===0x061c||cp===0x200e||cp===0x200f||
+      (cp>=0x2028&&cp<=0x202e)||(cp>=0x2066&&cp<=0x2069)||cp===0xfeff?"·":String.fromCodePoint(cp)
+  }
+  return s
+}
+function textRange(b,pos){
+  const start=scalarStart(b,pos);
+  let end=scalarStart(b,Math.min(b.length,start+TEXT_BYTES));
+  if(end<b.length&&b[end-1]===13&&b[end]===10)end++;
+  return {start,end}
+}
+function pageText(b,start,end){
+  let s=decoder.decode(b.subarray(start,end));
+  if(!start&&s.charCodeAt(0)===0xfeff)s=s.slice(1);
+  return s.replace(/\r\n?/g,"\n").replace(
+    /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g,
+    c=>{const v=c.codePointAt(0);return v<32?String.fromCodePoint(0x2400+v):"⟨U+"+H(v,4)+"⟩"}
+  )
+}
+
+function inspect(b,name){
+  const d=new DataView(b.buffer,b.byteOffset,b.length);
+  const u=p=>d.getUint16(p,true),v=p=>d.getUint32(p,true);
+  let kind="Raw binary",arch="Unspecified",bits=16,x86=true,entry=null,regions=[],text=false;
+  function add(name,start,length,va){
+    const end=Math.min(b.length,start+length);
+    if(start>=0&&start<end)regions.push({name,start,end,va:BigInt(va)})
+  }
+  if(b.length>=2&&u(0)===0x5a4d){
+    if(b.length<28)throw Error("Truncated MZ header.");
+    const pe=b.length>=64?v(60):-1;
+    if(pe>=0&&pe+24<=b.length&&v(pe)===0x4550){
+      const opt=pe+24,os=u(pe+20),st=opt+os,count=u(pe+6);
+      if(os<64||st+count*40>b.length)throw Error("Truncated PE headers.");
+      const wide=u(opt)===0x20b;
+      if(!wide&&u(opt)!==0x10b)throw Error("Unknown PE optional header.");
+      const machine=u(pe+4);bits=wide?64:32;x86=wide?machine===0x8664:machine===0x14c;
+      arch=x86?(wide?"x86-64":"i386"):"Machine "+hx(machine);kind=wide?"Windows PE32+":"Windows PE32";
+      const base=wide?d.getBigUint64(opt+24,true):BigInt(v(opt+28));
+      add("PE headers",0,v(opt+60),base);
+      for(let i=0;i<count;i++){
+        const p=st+i*40,n=String.fromCharCode(...b.subarray(p,p+8)).split("\0")[0];
+        add(n||"Section "+(i+1),v(p+20),v(p+16),base+BigInt(v(p+12)))
+      }
+      const rv=v(opt+16),ep=base+BigInt(rv);
+      const q=regions.find(r=>ep>=r.va&&ep<r.va+BigInt(r.end-r.start));
+      if(rv&&q)entry=q.start+Number(ep-q.va)
+    }else{
+      kind="DOS MZ";arch="8086 family";
+      const start=u(8)*16,last=u(2),pages=u(4);
+      if(start<28||start>b.length||last>511)throw Error("Invalid MZ load image.");
+      const end=pages?(pages-1)*512+(last||512):b.length;
+      add("DOS load image",start,Math.min(end,b.length)-start,0);
+      const ep=start+u(22)*16+u(20);
+      if(regions.some(q=>ep>=q.start&&ep<q.end))entry=ep
+    }
+  }else{
+    const com=/\.com$/i.test(name);
+    text=!com&&(/\.(txt|md|log|csv|tsv|json|xml|html?|css|js|mjs|ini|cfg|yaml|yml|toml|srt|sql|py|c|cpp|h|rs|sh)$/i.test(name)||
+      (b[0]===239&&b[1]===187&&b[2]===191));
+    if(com){kind="DOS COM";arch="8086 family";entry=b.length?0:null}
+    else if(text){kind="Text document";arch="—"}
+    add(com?"COM image":text?"Document":"Raw file",0,b.length,com?256:0)
+  }
+  return {kind,arch,bits,x86,entry,regions,text}
+}
+const regionAt=(t,p)=>t.info.regions.find(q=>p>=q.start&&p<q.end);
+const va=(q,p)=>q?q.va+BigInt(p-q.start):BigInt(p);
+
+const CC="o no b ae e ne be a s ns p np l ge le g".split(" ");
+const ALU="add or adc sbb and sub xor cmp".split(" ");
+const R16="ax cx dx bx sp bp si di".split(" "),R32=R16.map(x=>"e"+x),R64=R16.map(x=>"r"+x);
+const fail=()=>{throw Error("Unsupported encoding")};
+
+// Partial x86 decoder: do not guess the length of an unknown opcode.
+function decode(t,start,r,end){
+  const b=t.b,mode=t.bits;let p=start;
+  function byte(){if(p>=end||p-start>=15)fail();return b[p++]}
+  function num(n,signed=false){
+    let v=0n;for(let i=0;i<n;i++)v|=BigInt(byte())<<BigInt(i*8);
+    return signed?BigInt.asIntN(n*8,v):v
+  }
+  let op,ov=false,av=false,rex=0,seg="",rep=0;
+  const segs={38:"es",46:"cs",54:"ss",62:"ds",100:"fs",101:"gs"};
+  for(;;){
+    op=byte();
+    if(op===0x66){ov=true;rex=0}
+    else if(op===0x67){av=true;rex=0}
+    else if(op in segs){seg=segs[op];rex=0}
+    else if(op===0xf2||op===0xf3){rep=op;rex=0}
+    else if(mode===64&&op>=0x40&&op<=0x4f)rex=op;
+    else break
+  }
+  const w=mode===64&&(rex&8)?64:mode===16?(ov?32:16):(ov?16:32);
+  const aw=av?(mode===16?32:mode===32?16:32):mode,sw=mode===64?(ov?16:64):w;
+  const rn=(op&7)+((rex&1)?8:0);
+  function reg(i,n){
+    if(i>=8)return "r"+i+({8:"b",16:"w",32:"d",64:""}[n]);
+    if(n===8)return (rex?"al cl dl bl spl bpl sil dil":"al cl dl bl ah ch dh bh").split(" ")[i];
+    return (n===16?R16:n===32?R32:R64)[i]
+  }
+  function modrm(n){
+    const v=byte(),m=v>>6,f=(v>>3)&7,k=v&7,ri=f+((rex&4)?8:0),rm=k+((rex&1)?8:0);
+    if(m===3)return {f,ri,mem:false,b:reg(rm,n)};
+    let s="",dn=m===1?1:m===2?(aw===16?2:4):0;
+    if(aw===16){
+      if(!m&&k===6)dn=2;else s=["bx+si","bx+di","bp+si","bp+di","si","di","bp","bx"][k]
+    }else if(k===4){
+      const sib=byte(),scale=1<<(sib>>6),ix=((sib>>3)&7)+((rex&2)?8:0),base=sib&7;
+      if(!m&&base===5)dn=4;else s=reg(base+((rex&1)?8:0),aw);
+      if(ix!==4)s+=(s?"+":"")+reg(ix,aw)+(scale>1?"*"+scale:"")
+    }else if(!m&&k===5){dn=4;if(mode===64)s=aw===64?"rip":"eip"}
+    else s=reg(rm,aw);
+    if(dn){const d=num(dn,!!s);s+=d<0n?"-"+hx(-d):(s?"+":"")+hx(d)}
+    return {f,ri,mem:true,b:(seg?seg+":":"")+"["+s+"]"}
+  }
+  const out=(m,a="",target=null)=>({m,a,target,len:p-start});
+  const imm=(n,s=false)=>hx(num(n,s));
+  const qual=(q,n)=>q.mem?({8:"byte ",16:"word ",32:"dword ",64:"qword "}[n])+q.b:q.b;
+  function pair(m,n,rev=false){
+    const q=modrm(n),a=reg(q.ri,n);return out(m,rev?a+", "+q.b:q.b+", "+a)
+  }
+  function rel(m,n){
+    const d=num(n,true);let dest=va(r,p)+d;
+    if((mode===32&&n===2)||(t.info.kind==="DOS COM"&&mode===16&&n!==4))dest=BigInt.asUintN(16,dest);
+    const q=r&&t.info.regions.find(x=>dest>=x.va&&dest<x.va+BigInt(x.end-x.start));
+    return out(m,hx(dest),q?q.start+Number(dest-q.va):null)
+  }
+  const near=mode===64?4:w/8;
+  if(rep){
+    if(rep===0xf3&&op===0x90)return out("pause");
+    if(rep===0xf3&&op===0x0f&&byte()===0x1e){
+      const x=byte();if(x===0xfa||x===0xfb)return out(x===0xfa?"endbr64":"endbr32")
+    }
+    if(![0xa4,0xa5,0xa6,0xa7,0xaa,0xab,0xac,0xad,0xae,0xaf].includes(op))fail()
+  }
+  if(op<0x40&&(op&7)<=5){
+    const f=op&7,n=f&1?w:8,m=ALU[op>>3];
+    return f>=4?out(m,reg(0,n)+", "+imm(Math.min(4,n/8),n===64)):pair(m,n,!!(f&2))
+  }
+  if(mode!==64&&op>=0x40&&op<=0x4f)return out(op<0x48?"inc":"dec",reg(rn,w));
+  if(op>=0x50&&op<=0x5f)return out(op<0x58?"push":"pop",reg(rn,sw));
+  if(op===0x68||op===0x6a)return out("push",imm(op===0x6a?1:sw===16?2:4,op===0x6a||sw===64));
+  if(op===0x69||op===0x6b){
+    const q=modrm(w);return out("imul",reg(q.ri,w)+", "+q.b+", "+imm(op===0x6b?1:Math.min(4,w/8),true))
+  }
+  if(op>=0x70&&op<=0x7f)return rel("j"+CC[op&15],1);
+  if([0x80,0x81,0x83,0xc6,0xc7].includes(op)){
+    const n=op===0x80||op===0xc6?8:w,q=modrm(n);
+    if(op>=0xc6&&q.f!==0)fail();
+    return out(op>=0xc6?"mov":ALU[q.f],qual(q,n)+", "+imm(op===0x83?1:Math.min(4,n/8),op===0x83||n===64))
+  }
+  if(op>=0x84&&op<=0x8b)return pair(op<=0x85?"test":op<=0x87?"xchg":"mov",op&1?w:8,op>=0x8a);
+  if(op===0x8d){const q=modrm(w);if(!q.mem)fail();return out("lea",reg(q.ri,w)+", "+q.b)}
+  if(op===0x8f){const q=modrm(sw);if(q.f)fail();return out("pop",qual(q,sw))}
+  if(op>=0x90&&op<=0x97)return rn?out("xchg",reg(0,w)+", "+reg(rn,w)):out("nop");
+  if(op===0x98)return out(w===16?"cbw":w===32?"cwde":"cdqe");
+  if(op===0x99)return out(w===16?"cwd":w===32?"cdq":"cqo");
+  if(op===0x9c||op===0x9d)return out((op===0x9c?"pushf":"popf")+(sw===64?"q":sw===32?"d":""));
+  if(op>=0xa0&&op<=0xa3){
+    const a=reg(0,op&1?w:8),s=(seg?seg+":":"")+"["+imm(aw/8)+"]";
+    return out("mov",op<0xa2?a+", "+s:s+", "+a)
+  }
+  if(op===0xa8||op===0xa9){
+    const n=op&1?w:8;return out("test",reg(0,n)+", "+imm(Math.min(4,n/8),n===64))
+  }
+  if(op>=0xa4&&op<=0xaf){
+    const m=["movs","cmps","","stos","lods","scas"][(op-0xa4)>>1],cmp=m==="scas"||m==="cmps";
+    if(rep===0xf2&&!cmp)fail();
+    return out((rep?(rep===0xf2?"repne ":cmp?"repe ":"rep "):"")+m+(op&1?{16:"w",32:"d",64:"q"}[w]:"b"))
+  }
+  if(op>=0xb0&&op<=0xbf){const n=op<0xb8?8:w;return out("mov",reg(rn,n)+", "+imm(n/8))}
+  if([0xc0,0xc1,0xd0,0xd1,0xd2,0xd3].includes(op)){
+    const n=op&1?w:8,q=modrm(n),m=["rol","ror","rcl","rcr","shl","shr","","sar"][q.f];
+    if(!m)fail();return out(m,qual(q,n)+", "+(op<0xd0?imm(1):op<0xd2?"1":"cl"))
+  }
+  if(op===0xc2||op===0xca)return out(op===0xc2?"ret":"retf",imm(2));
+  if(op===0xc8)return out("enter",imm(2)+", "+imm(1));
+  if(op===0xcd)return out("int",imm(1));
+  if(op>=0xe0&&op<=0xe3)return rel(["loopne","loope","loop",aw===64?"jrcxz":aw===32?"jecxz":"jcxz"][op&3],1);
+  if(op===0xe8||op===0xe9||op===0xeb)return rel(op===0xe8?"call":"jmp",op===0xeb?1:near);
+  if((op===0xea||op===0x9a)&&mode!==64){
+    const off=imm(w/8),cs=imm(2);return out(op===0xea?"jmp far":"call far",cs+":"+off)
+  }
+  if(op===0xf6||op===0xf7){
+    const n=op&1?w:8,q=modrm(n);if(q.f===1)fail();
+    return out(["test","","not","neg","mul","imul","div","idiv"][q.f],
+      qual(q,n)+(q.f===0?", "+imm(Math.min(4,n/8),n===64):""))
+  }
+  if(op===0xfe||op===0xff){
+    if(p>=end)fail();const f=(b[p]>>3)&7;
+    const n=op===0xfe?8:f===6?sw:mode===64&&(f===2||f===4)?64:w;
+    const q=modrm(n),m=["inc","dec","call","","jmp","","push",""][f];
+    if(!m||(op===0xfe&&f>1))fail();return out(m,qual(q,n))
+  }
+  if(op===0x0f){
+    const x=byte();
+    if(x>=0x80&&x<=0x8f)return rel("j"+CC[x&15],near);
+    if(x>=0x40&&x<=0x4f)return pair("cmov"+CC[x&15],w,true);
+    if(x>=0x90&&x<=0x9f)return out("set"+CC[x&15],qual(modrm(8),8));
+    if(x===0xaf)return pair("imul",w,true);
+    if([0xb6,0xb7,0xbe,0xbf].includes(x)){
+      const n=x&1?16:8,q=modrm(n);return out(x<0xbe?"movzx":"movsx",reg(q.ri,w)+", "+qual(q,n))
+    }
+    if(x===0x1f){const q=modrm(w);if(q.f)fail();return out("nop",qual(q,w))}
+    if(x>=0xc8&&x<=0xcf&&w!==16)return out("bswap",reg((x&7)+((rex&1)?8:0),w));
+    const m={5:"syscall",7:"sysret",11:"ud2",49:"rdtsc",162:"cpuid"}[x];if(m)return out(m);
+    fail()
+  }
+  const m={195:"ret",201:"leave",203:"retf",204:"int3",244:"hlt",245:"cmc",
+    248:"clc",249:"stc",250:"cli",251:"sti",252:"cld",253:"std"}[op];
+  if(m)return out(m);fail()
+}
+
+// Creation and restoration share defaults. Legacy workspace settings are only
+// supplied when restoring existing tabs, never when opening a new file.
+function makeTab(id,name,data,cached,a={},legacy={}){
+  const b=new Uint8Array(data),info=inspect(b,name);
+  const valid=n=>Number.isSafeInteger(n)&&n>=0&&n<b.length;
+  const trail=v=>Array.isArray(v)?v.filter(valid).slice(-64):[];
+  const views=info.x86?["asm","hex","text"]:["hex","text"];
+  return {
+    id,name,b,info,cached,
+    bits:[16,32,64].includes(a.bits)?a.bits:info.bits,
+    encoding:validEncoding(a.encoding)?a.encoding:validEncoding(legacy.encoding)?legacy.encoding:"utf8",
+    wrap:typeof a.wrap==="boolean"?a.wrap:typeof legacy.wrap==="boolean"?legacy.wrap:true,
+    view:views.includes(a.view)?a.view:info.text?"text":views[0],
+    pos:valid(a.pos)?a.pos:info.entry??0,
+    x:Number.isFinite(a.x)?a.x:0,y:Number.isFinite(a.y)?a.y:0,
+    history:trail(a.history),pages:trail(a.pages)
+  }
+}
+function remember(){
+  const t=current();if(t){t.x=$("screen").scrollLeft;t.y=$("screen").scrollTop}
+}
+function go(pos,{record=true,keepPages=false}={}){
+  const t=current();
+  if(!t||!Number.isSafeInteger(pos)||pos<0||pos>=t.b.length)return toast("Offset is outside this file.");
+  if(record&&pos!==t.pos){t.history.push(t.pos);if(t.history.length>128)t.history.shift()}
+  if(!keepPages)t.pages=[];
+  t.pos=pos;t.x=t.y=0;render();save()
+}
+async function closeTab(t){
+  if(!await popup("Close file?",`Remove “${t.name}” from the workspace and its local cache? Your original file will not change.`,
+    {ok:"Close tab",cancel:true}))return;
+  const i=tabs.indexOf(t);if(i<0)return;
+  tabs.splice(i,1);if(t.id===active)active=tabs[Math.min(i,tabs.length-1)]?.id||"";
+  render();save();
+  if(t.cached)try{await store("delete",t.id)}catch{toast("Could not remove the cached file.")}
+}
+function tabBar(){
+  const host=$("tabs");host.replaceChildren();
+  if(!tabs.length){host.append(el("small","No open files"));return}
+  for(const t of tabs){
+    const box=el("div"),a=el("button",t.name),x=el("button","×");
+    box.className="tab"+(t===current()?" active":"");a.className="name";a.title=t.name;
+    a.setAttribute("aria-current",t===current()?"page":"false");
+    a.onclick=()=>{remember();active=t.id;render();save()};
+    x.setAttribute("aria-label","Close "+t.name);x.onclick=()=>closeTab(t);
+    box.append(a,x);host.append(box)
+  }
+}
+function inspector(t,r){
+  const facts=$("facts"),regions=$("regions"),sel=$("regionSelect");
+  facts.replaceChildren();regions.replaceChildren();sel.replaceChildren(new Option("Regions…",""));
+  if(!t){facts.append(el("dd","—"));return}
+  for(const [k,v] of [
+    ["File",t.name],["Format",t.info.kind],["Machine",t.info.arch],
+    ["Length",t.b.length.toLocaleString()+" B"],["Entry offset",t.info.entry===null?"—":hx(t.info.entry)],
+    ["Cache",t.cached?"Saved locally":"Memory only"]
+  ])facts.append(el("dt",k),el("dd",v));
+  for(const q of t.info.regions){
+    const btn=el("button",q.name);btn.className="reg"+(q===r?" selected":"");
+    btn.append(el("small",H(q.start,8)+" – "+H(q.end-1,8)));btn.onclick=()=>go(q.start);
+    regions.append(btn);sel.add(new Option(q.name,q.start))
+  }
+}
+function listing(t,r){
+  const asm=t.view==="asm",utf=t.encoding==="utf8",table=el("table");
+  const head=table.createTHead().insertRow(),body=table.createTBody();
+  for(const s of ["FILE OFFSET",t.info.kind==="DOS MZ"?"LOAD OFFSET":"ADDRESS","BYTES",
+      asm?"INSTRUCTION":utf?"UTF-8":"ASCII"])head.append(el("th",s));
+  let end=t.b.length;
+  if(asm){if(r)end=r.end;else for(const q of t.info.regions)if(q.start>t.pos)end=Math.min(end,q.start)}
+  let p=t.pos,halt=false;
+  for(let line=0;line<ROWS&&p<end;line++){
+    const row=body.insertRow(),q=regionAt(t,p);
+    const cell=(s,cls)=>{const c=row.insertCell();c.className=cls;c.textContent=s;return c};
+    cell(H(p,8),"off");cell(q?H(va(q,p),t.bits===64?16:8):"—","addr");
+    let n,ins;
+    if(asm){try{ins=decode(t,p,q,end);n=ins.len}catch{n=1;halt=true}}
+    else n=Math.min(16,end-p);
+    const bytes=Array.from(t.b.subarray(p,p+n),v=>H(v,2));
+    cell(bytes.map((v,i)=>!asm&&i===8?" "+v:v).join(" "),"raw");
+    const code=cell("","code");
+    if(!asm){
+      code.textContent=preview(t.b,p,p+n,t.encoding);
+      if(utf)code.title="· = continuation byte or nonprinting character; � = invalid UTF-8"
+    }else if(halt)code.textContent="— unsupported or truncated encoding";
+    else{
+      const m=el("span",ins.m.padEnd(9));m.className="mn";code.append(m);
+      if(ins.target!==null){
+        const a=el("button",ins.a+" ↗");a.className="jump";a.title="Follow to "+hx(ins.target);
+        a.onclick=()=>go(ins.target);code.append(a)
+      }else code.append(document.createTextNode(ins.a))
+    }
+    p+=n;if(halt)break
+  }
+  $("screen").append(table);
+  if(!halt&&p<t.b.length)nextOffset=p;
+  $("hint").textContent=halt?"Decode stopped at "+hx(p-1)+". Switch to Hex dump or go to a known instruction.":
+    asm?(p===t.b.length?"End of file.":"Disassembly · file offset "+hx(t.pos)):
+    utf?"UTF-8 preview · continuation and nonprinting bytes: ·　 invalid bytes: �":"ASCII preview · nonprinting bytes: ·"
+}
+function render(){
+  const t=current(),sc=$("screen"),r=t&&regionAt(t,t.pos);
+  tabBar();inspector(t,r);sc.replaceChildren();nextOffset=null;
+  const view=t?.view||"asm";
+  $("bits").hidden=view!=="asm";$("encoding").hidden=view!=="hex";$("wrap").hidden=view!=="text";
+  for(const id of ["view","bits","encoding","wrap","entry","offset","go","back","previous","next","regionSelect"])
+    $(id).disabled=!t;
+  $("hint").textContent="";$("path").textContent="Workspace";$("offset").value="";
+  $("view").value=view;
+  if(!t){
+    const box=el("div");box.className="empty";
+    box.append(el("strong","Open a file to begin"),el("span","Drop a binary or UTF-8 document here. Nothing is uploaded."));
+    sc.append(box);return
+  }
+  $("view").querySelector('[value="asm"]').disabled=!t.info.x86;
+  $("bits").value=t.bits;$("encoding").value=t.encoding;
+  $("wrap").textContent="Wrap: "+(t.wrap?"on":"off");$("wrap").setAttribute("aria-pressed",String(t.wrap));
+  $("entry").disabled=t.info.entry===null;
+  $("offset").value=H(t.pos);$("back").disabled=!t.history.length;
+  $("previous").disabled=!t.pages.length&&(view==="asm"||t.pos===0);
+  $("path").textContent=t.name+"  /  "+(r?.name||"File")+"  /  "+hx(t.pos);
+  if(!t.b.length){
+    const box=el("div","This file is empty.");box.className="empty";sc.append(box)
+  }else if(view==="text"){
+    const {start,end}=textRange(t.b,t.pos);
+    const pre=el("pre",pageText(t.b,start,end));pre.className="textpage"+(t.wrap?" wrap":"");
+    sc.append(pre);if(end<t.b.length)nextOffset=end;
+    $("hint").textContent="UTF-8 text · bytes "+hx(start)+"–"+hx(end-1)+
+      (start!==t.pos?" · showing the whole character at the requested offset":"")+
+      (end===t.b.length?" · end of file":"")
+  }else listing(t,r);
+  $("next").disabled=nextOffset===null;
+  sc.scrollLeft=t.x;sc.scrollTop=t.y
+}
+function changeView(){
+  const t=current();if(!t)return;
+  const v=$("view").value;t.view=v==="asm"&&!t.info.x86?"hex":v;
+  t.pages=[];t.x=t.y=0;render();save()
+}
+async function addFiles(list){
+  if(busy)return toast("Please wait for the current file operation.");
+  busy=true;
+  try{
+    for(const f of list){
+      try{
+        const data=await f.arrayBuffer();
+        const id=Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
+        const t=makeTab(id,f.name,data,false);
+        try{await store("put",id,data);t.cached=true}catch{}
+        remember();tabs.push(t);active=id;render();save();
+        if(!t.cached)toast("Opened in memory only. Reopen this file after a reload.")
+      }catch(e){await popup("Could not open file",f.name+"\n"+e.message)}
+    }
+  }finally{busy=false}
+}
+$("open").onclick=()=>$("files").click();
+$("files").onchange=e=>{const list=[...e.target.files];e.target.value="";addFiles(list)};
+$("settings").onclick=async()=>{
+  applyAppearance();
+  if(await popup("Workbench settings","Palette and font size apply to all tabs. Instruction mode, hex preview encoding, and text wrapping are saved separately for each tab.",
+    {ok:"Save settings",cancel:true,settings:true})){
+    prefs.theme=$("theme").value;prefs.size=$("size").value;applyAppearance();save()
+  }
+};
+$("goForm").onsubmit=e=>{
+  e.preventDefault();const s=$("offset").value.trim();
+  if(!/^(?:0x)?[0-9a-f]+$/i.test(s))return toast("Enter a hexadecimal byte offset, for example 0x400.");
+  go(parseInt(s,16))
+};
+$("entry").onclick=()=>go(current().info.entry);
+$("regionSelect").onchange=e=>{if(e.target.value!=="")go(Number(e.target.value))};
+$("bits").onchange=()=>{const t=current();t.bits=+$("bits").value;t.pages=[];t.x=t.y=0;render();save()};
+$("view").onchange=changeView;
+$("encoding").onchange=()=>{
+  const t=current();if(!t)return;
+  remember();t.encoding=$("encoding").value;render();save()
+};
+$("wrap").onclick=()=>{
+  const t=current();if(!t)return;
+  remember();t.wrap=!t.wrap;render();save()
+};
+$("back").onclick=()=>{const t=current();if(t.history.length)go(t.history.pop(),{record:false})};
+$("next").onclick=()=>{
+  const t=current();if(nextOffset===null)return;
+  t.pages.push(t.pos);if(t.pages.length>128)t.pages.shift();go(nextOffset,{keepPages:true})
+};
+$("previous").onclick=()=>{
+  const t=current();
+  if(t.pages.length)go(t.pages.pop(),{keepPages:true});
+  else if(t.view==="hex")go(Math.max(0,t.pos-ROWS*16));
+  else if(t.view==="text")go(scalarStart(t.b,Math.max(0,t.pos-TEXT_BYTES)))
+};
+$("screen").onscroll=()=>{if(current()){remember();clearTimeout(saveTimer);saveTimer=setTimeout(save,180)}};
+document.addEventListener("keydown",e=>{
+  if($("popup").open||!current()||e.ctrlKey||e.metaKey||/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName))return;
+  if(e.altKey){if(e.key==="ArrowLeft"){e.preventDefault();$("back").click()}return}
+  if(e.key.toLowerCase()==="g"){e.preventDefault();$("offset").focus();$("offset").select()}
+  if(e.key.toLowerCase()==="v"){
+    e.preventDefault();const t=current(),m=t.info.x86?["asm","hex","text"]:["hex","text"];
+    $("view").value=m[(m.indexOf(t.view)+1)%m.length];changeView()
+  }
+});
+window.addEventListener("dragover",e=>{e.preventDefault();if(!$("popup").open)document.body.classList.add("drag")});
+window.addEventListener("dragleave",e=>{if(!e.relatedTarget)document.body.classList.remove("drag")});
+window.addEventListener("drop",e=>{
+  e.preventDefault();document.body.classList.remove("drag");
+  if(!$("popup").open&&!$("app").inert)addFiles([...e.dataTransfer.files])
+});
+
+(async()=>{
+  $("app").inert=true;let missing=0;
+  try{
+    let s={};try{s=JSON.parse(localStorage.getItem(SESSION)||"{}")||{}}catch{}
+    const legacy=s.prefs||{};
+    if(["night","classic"].includes(legacy.theme))prefs.theme=legacy.theme;
+    if(["12","13","14","16","18"].includes(legacy.size))prefs.size=legacy.size;
+    applyAppearance();
+    try{db=await connect()}catch{$("storage").textContent="File cache unavailable"}
+    for(const a of Array.isArray(s.tabs)?s.tabs:[]){
+      try{
+        const data=await store("get",a.id);if(!(data instanceof ArrayBuffer))throw Error();
+        tabs.push(makeTab(a.id,a.name,data,true,a,legacy))
+      }catch{missing++}
+    }
+    active=tabs.some(t=>t.id===s.active)?s.active:tabs[0]?.id||"";
+    render();
+    if(missing)toast(`${missing} tab(s) could not be restored. Reopen their files from disk.`);
+    else if("encoding" in Object(legacy)||"wrap" in Object(legacy))save()
+  }finally{
+    $("app").inert=false;
+    window.addEventListener("pagehide",()=>{remember();save()})
+  }
+})();
+</script>
+</body>
+</html>
